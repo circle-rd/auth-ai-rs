@@ -1,15 +1,8 @@
 export default defineNuxtConfig({
   extends: ["docus"],
   css: ["~/circle-theme.css"],
-  fonts: {
-    families: [
-      {
-        name: "Lato",
-        provider: "google",
-        weights: [100, 300, 400, 700],
-      },
-    ],
-  },
+  // No remote font provider: the documentation image builds without outbound
+  // network access, and a Google Fonts timeout fails the whole build.
   app: {
     baseURL: process.env.NUXT_APP_BASE_URL ?? "/auth-ai/rust/",
   },
