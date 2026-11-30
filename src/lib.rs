@@ -70,7 +70,7 @@ pub use sharing::{
     AccessibleResource, BulkShareResult, Catalogue, CatalogueApplication, CreateGrant,
     CreateResource, Grant, GrantSubjectType, MemberApplication, Organization, OwnerType, Resource,
     ResourceAudience, ResourcePermission, ResourceSharingClient, ResourceStatus,
-    ShareWithApplication, UpdateResource, ValidationRequest,
+    ShareWithApplication, Team, TeamsPage, UpdateResource, ValidationRequest,
 };
 pub use transport::{
     HttpRequest, HttpResponse, MAX_RESPONSE_BYTES, Method, ReqwestTransport, Transport,

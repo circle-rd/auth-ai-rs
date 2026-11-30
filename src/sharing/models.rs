@@ -110,9 +110,49 @@ pub struct Organization {
     pub logo: Option<String>,
     /// The user's role in the organization.
     pub role: String,
+    /// Whether this organization is a team (as opposed to a company).
+    pub team: bool,
+    /// Whether the team is public, discoverable and auto-joinable.
+    pub public: bool,
     /// Creation time.
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+}
+
+/// A team visible to the caller, member or not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Team {
+    /// The team id.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// The team slug.
+    #[serde(default)]
+    pub slug: Option<String>,
+    /// Logo URL.
+    #[serde(default)]
+    pub logo: Option<String>,
+    /// Whether the team is public.
+    pub public: bool,
+    /// Whether the caller belongs to the team.
+    pub member: bool,
+    /// The caller's role, or `None` for a public team the caller has not joined.
+    #[serde(default)]
+    pub role: Option<String>,
+    /// Creation time.
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+/// One page of teams visible to the caller.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamsPage {
+    /// The teams in this page.
+    pub teams: Vec<Team>,
+    /// Total number of teams matching the filter.
+    pub total: u64,
 }
 
 /// An application the user may declare a resource into.
