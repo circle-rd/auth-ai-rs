@@ -12,6 +12,22 @@ Sections, when present, appear in this order: `Added`, `Changed`, `Removed`,
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-30
+
+### Added
+
+- `ResourceSharingClient::list_teams(query, member, limit, offset)` lists the teams visible
+  to the caller (public teams plus the caller's private teams) through
+  `GET /api/user/organizations/discover`, with the new `Team` and `TeamsPage` models;
+  `member = Some(false)` keeps only public teams the caller has not joined.
+- `ResourceSharingClient::update_organization(id, public)` changes a team's visibility and
+  `join_public_team(id)` joins a public team directly.
+
+### Changed
+
+- `Organization` now requires `team` and `public`; an auth-service answer without them is
+  rejected.
+
 ## [0.3.0] - 2026-11-25
 
 Aligns the resource-sharing clients with application-scoped resources in auth-service: an
@@ -153,7 +169,8 @@ resource sharing need an auth-service with `RESOURCE_SHARING_ENABLED`.
   in-crate layer over `aws-lc-rs` (see AGENTS.md §10).
 - Credentials are `SecretString`s (redacted `Debug`, zeroed on drop); the crate forbids `unsafe`.
 
-[Unreleased]: https://github.com/circle-rd/auth-ai-rs/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/circle-rd/auth-ai-rs/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/circle-rd/auth-ai-rs/releases/tag/v0.1.0

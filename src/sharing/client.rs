@@ -4,8 +4,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::models::{
-    Catalogue, CreateResource, MemberApplication, Organization, Resource, UpdateResource,
-    ValidationRequest,
+    Catalogue, CreateResource, MemberApplication, Organization, Resource, TeamsPage,
+    UpdateResource, ValidationRequest,
 };
 use crate::error::Result;
 use crate::http::JsonHttp;
@@ -28,6 +28,11 @@ struct Applications {
 #[derive(Deserialize)]
 struct Organizations {
     organizations: Vec<Organization>,
+}
+
+#[derive(Deserialize)]
+struct OrganizationResponse {
+    organization: Organization,
 }
 
 #[derive(Deserialize)]
@@ -102,6 +107,104 @@ impl ResourceSharingClient {
             )
             .await?;
         Ok(response.organizations)
+    }
+
+    /// Teams visible to the caller: every public team plus the caller's own teams.
+    ///
+    /// # Errors
+    /// `CFG_001` for an invalid query, `API_001` for a refusal, `API_002` for
+    /// an unexpected answer.
+    pub async fn list_teams(
+        &self,
+        query: Option<&str>,
+        member: Option<bool>,
+        limit: Option<u32>,
+        offset: Option<u32>,
+    ) -> Result<TeamsPage> {
+        let query = query.map(str::trim);
+        if let Some(value) = query
+            && (value.is_empty() || value.chars().count() > 100)
+        {
+            return Err(invalid(
+                "team query",
+                &["query must be 1 to 100 characters".to_owned()],
+            ));
+        }
+        if let Some(value) = limit
+            && !(1..=100).contains(&value)
+        {
+            return Err(invalid(
+                "team query",
+                &["limit must be between 1 and 100".to_owned()],
+            ));
+        }
+        let params = [
+            ("query", query.map(str::to_owned)),
+            ("member", member.map(|value| value.to_string())),
+            ("limit", limit.map(|value| value.to_string())),
+            ("offset", offset.map(|value| value.to_string())),
+        ];
+        self.http
+            .request(
+                Method::Get,
+                &format!("{USER_PATH}/organizations/discover"),
+                SCOPE_KEY,
+                &params,
+                None,
+            )
+            .await
+    }
+
+    /// Changes a team's visibility. Only its owner may call this through the
+    /// user-facing API.
+    ///
+    /// # Errors
+    /// `CFG_001` for an invalid id, `API_001` for a refusal, `API_002` for an
+    /// unexpected answer.
+    pub async fn update_organization(
+        &self,
+        organization_id: &str,
+        public: bool,
+    ) -> Result<Organization> {
+        validate_organization_id(organization_id)?;
+        let body = json!({ "public": public });
+        let response: OrganizationResponse = self
+            .http
+            .request(
+                Method::Patch,
+                &format!(
+                    "{USER_PATH}/organizations/{}",
+                    encode_segment(organization_id)
+                ),
+                SCOPE_KEY,
+                &[],
+                Some(&body),
+            )
+            .await?;
+        Ok(response.organization)
+    }
+
+    /// Joins a public team directly, as a plain member.
+    ///
+    /// # Errors
+    /// `CFG_001` for an invalid id, `API_001` for a refusal, `API_002` for an
+    /// unexpected answer.
+    pub async fn join_public_team(&self, organization_id: &str) -> Result<Organization> {
+        validate_organization_id(organization_id)?;
+        let response: OrganizationResponse = self
+            .http
+            .request(
+                Method::Post,
+                &format!(
+                    "{USER_PATH}/organizations/{}/join",
+                    encode_segment(organization_id)
+                ),
+                SCOPE_KEY,
+                &[],
+                None,
+            )
+            .await?;
+        Ok(response.organization)
     }
 
     /// Every resource the user owns.
@@ -352,4 +455,20 @@ fn is_scheme(value: &str) -> bool {
         .is_some_and(|first| first.is_ascii_lowercase())
         && value.len() <= 50
         && characters.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+}
+
+fn validate_organization_id(value: &str) -> Result<()> {
+    let valid = !value.is_empty()
+        && value.len() <= 128
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if valid {
+        Ok(())
+    } else {
+        Err(invalid(
+            "organization id",
+            &["must be a single 1 to 128 character path segment".to_owned()],
+        ))
+    }
 }

@@ -103,7 +103,8 @@ async fn lists_applications_organizations_and_owned_resources() {
             200,
             &json!({ "organizations": [{
                 "id": ORG_ID, "name": "CIRCLE", "slug": "circle",
-                "logo": null, "role": "member", "createdAt": "2026-01-01T00:00:00Z"
+                "logo": null, "role": "member", "team": true, "public": false,
+                "createdAt": "2026-01-01T00:00:00Z"
             }] }),
         ),
         _ => respond(200, &json!({ "resources": [resource(json!({}))] })),
@@ -124,6 +125,82 @@ async fn lists_applications_organizations_and_owned_resources() {
         Some("Bearer user-token")
     );
     assert_eq!(form_of(&idp.requests_to("/token")[0])["resource"], ISSUER);
+}
+
+#[tokio::test]
+async fn lists_teams_updates_visibility_and_joins_a_public_team() {
+    let (idp, user) = user().await;
+    idp.on_api(
+        |request| match (request.method, path_of(request).as_str()) {
+            (auth_ai::Method::Get, "/api/user/organizations/discover") => respond(
+                200,
+                &json!({
+                    "teams": [{
+                        "id": ORG_ID, "name": "CIRCLE", "slug": "circle",
+                        "logo": null, "public": true, "member": false, "role": null,
+                        "createdAt": "2026-01-01T00:00:00Z"
+                    }],
+                    "total": 1
+                }),
+            ),
+            (auth_ai::Method::Patch, "/api/user/organizations/org-1") => respond(
+                200,
+                &json!({ "organization": {
+                "id": ORG_ID, "name": "CIRCLE", "slug": "circle",
+                "logo": null, "role": "owner", "team": true, "public": true,
+                "createdAt": "2026-01-01T00:00:00Z"
+            } }),
+            ),
+            (auth_ai::Method::Post, "/api/user/organizations/org-1/join") => respond(
+                201,
+                &json!({ "organization": {
+                "id": ORG_ID, "name": "CIRCLE", "slug": "circle",
+                "logo": null, "role": "member", "team": true, "public": true,
+                "createdAt": "2026-01-01T00:00:00Z"
+            } }),
+            ),
+            _ => respond(404, &json!({})),
+        },
+    );
+
+    let page = user
+        .resources
+        .list_teams(Some(" circle "), Some(false), Some(10), Some(20))
+        .await
+        .unwrap();
+    assert_eq!(page.total, 1);
+    assert!(page.teams[0].public);
+    assert!(!page.teams[0].member);
+    assert!(page.teams[0].role.is_none());
+    let listed = idp.requests_to("/api/user/organizations/discover");
+    let query = query_of(&listed[0].url);
+    assert_eq!(query["query"], ["circle"]);
+    assert_eq!(query["member"], ["false"]);
+    assert_eq!(query["limit"], ["10"]);
+    assert_eq!(query["offset"], ["20"]);
+
+    let updated = user
+        .resources
+        .update_organization(ORG_ID, true)
+        .await
+        .unwrap();
+    assert!(updated.public);
+    let patched = idp.requests_to("/api/user/organizations/org-1");
+    assert_eq!(json_of(&patched[0])["public"], true);
+
+    let joined = user.resources.join_public_team(ORG_ID).await.unwrap();
+    assert_eq!(joined.role, "member");
+}
+
+#[tokio::test]
+async fn rejects_an_organization_id_that_is_not_one_segment() {
+    let (_idp, user) = user().await;
+    let error = user
+        .resources
+        .join_public_team("../admin")
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Cfg001);
 }
 
 #[tokio::test]
