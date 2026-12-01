@@ -151,6 +151,7 @@ async fn lists_teams_updates_visibility_and_joins_a_public_team() {
                 "createdAt": "2026-01-01T00:00:00Z"
             } }),
             ),
+            (auth_ai::Method::Delete, "/api/user/organizations/org-1") => respond(204, &json!({})),
             (auth_ai::Method::Post, "/api/user/organizations/org-1/join") => respond(
                 201,
                 &json!({ "organization": {
@@ -190,6 +191,13 @@ async fn lists_teams_updates_visibility_and_joins_a_public_team() {
 
     let joined = user.resources.join_public_team(ORG_ID).await.unwrap();
     assert_eq!(joined.role, "member");
+
+    user.resources.delete_organization(ORG_ID).await.unwrap();
+    let deleted = idp.requests_to("/api/user/organizations/org-1");
+    assert_eq!(
+        deleted.last().map(|request| request.method),
+        Some(auth_ai::Method::Delete)
+    );
 }
 
 #[tokio::test]

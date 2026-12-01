@@ -184,6 +184,28 @@ impl ResourceSharingClient {
         Ok(response.organization)
     }
 
+    /// Deletes a team and every grant naming it. A platform administrator,
+    /// superadmin or the team owner may call it; companies stay an admin decision.
+    ///
+    /// # Errors
+    /// `CFG_001` for an invalid id, `API_001` for a refusal, `API_002` for an
+    /// unexpected answer.
+    pub async fn delete_organization(&self, organization_id: &str) -> Result<()> {
+        validate_organization_id(organization_id)?;
+        self.http
+            .request_empty(
+                Method::Delete,
+                &format!(
+                    "{USER_PATH}/organizations/{}",
+                    encode_segment(organization_id)
+                ),
+                SCOPE_KEY,
+                &[],
+                None,
+            )
+            .await
+    }
+
     /// Joins a public team directly, as a plain member.
     ///
     /// # Errors
