@@ -14,6 +14,14 @@ Sections, when present, appear in this order: `Added`, `Changed`, `Removed`,
 
 <!-- New entries go here until the release commit moves them under a version. -->
 
+## [0.5.1] - 2026-12-07
+
+### Fixed
+
+- The device flow caps the provider-declared polling interval at 3600 s and the provider-declared
+  `expires_in` at 86400 s, and applies the same cap to the `slow_down` backoff (previously
+  unbounded), matching the TypeScript and Python SDKs.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added
@@ -186,7 +194,8 @@ resource sharing need an auth-service with `RESOURCE_SHARING_ENABLED`.
   in-crate layer over `aws-lc-rs` (see AGENTS.md §10).
 - Credentials are `SecretString`s (redacted `Debug`, zeroed on drop); the crate forbids `unsafe`.
 
-[Unreleased]: https://github.com/circle-rd/auth-ai-rs/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/circle-rd/auth-ai-rs/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/circle-rd/auth-ai-rs/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.2.0...v0.3.0
