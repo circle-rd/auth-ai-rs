@@ -235,9 +235,9 @@ async fn report(auth: &AuthClient, user_id: &str) -> Result<(), auth_ai::AuthAiE
 A public client (a CLI or a local SDK) can sign in without a browser redirect:
 
 ```rust,no_run
-use auth_ai::{AuthClient, AuthAiError};
+use auth_ai::{AuthClient, AuthAiError, GrantManager};
 
-async fn enroll(auth: &AuthClient) -> Result<(), AuthAiError> {
+async fn enroll(auth: &AuthClient, grants: &GrantManager) -> Result<(), AuthAiError> {
     let authorization = auth
         .request_device_code(&["gpu:execute"], Some("https://relay.example.com"))
         .await?;
@@ -251,8 +251,7 @@ async fn enroll(auth: &AuthClient) -> Result<(), AuthAiError> {
 
     let tokens = auth.poll_device_token(&authorization).await?;
     if let Some(refresh) = &tokens.refresh_token {
-        // Persist `refresh.expose_secret()` with a GrantStore; it is a credential.
-        let _ = refresh.expose_secret();
+        grants.save("this-device", refresh).await?;
     }
     Ok(())
 }

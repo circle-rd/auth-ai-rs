@@ -4,7 +4,6 @@ use std::fmt;
 use std::time::Duration;
 
 use serde::Deserialize;
-use tokio::time::Instant;
 
 use crate::error::{AuthAiError, ErrorCode, Result};
 use crate::provider::Provider;
@@ -92,7 +91,9 @@ pub(crate) async fn request_device_code(
     if let Some(resource) = resource {
         form.push(("resource", resource));
     }
-    let response = endpoints.post(endpoint, &form).await?;
+    let response = endpoints.post(endpoint, &form).await.map_err(|_| {
+        AuthAiError::new(ErrorCode::Oidc005).with_message("The device authorization request failed")
+    })?;
     if !response.is_success() {
         return Err(device_refusal(&response));
     }
@@ -101,7 +102,14 @@ pub(crate) async fn request_device_code(
             .with_message("The device authorization response has an unexpected shape")
             .with_source(err)
     })?;
-    if parsed.expires_in <= 0 {
+    if parsed.device_code.is_empty()
+        || parsed.user_code.is_empty()
+        || parsed.verification_uri.is_empty()
+    {
+        return Err(AuthAiError::new(ErrorCode::Oidc005)
+            .with_message("The device authorization response has empty required fields"));
+    }
+    if parsed.expires_in <= 0 || parsed.expires_in > 86_400 {
         return Err(AuthAiError::new(ErrorCode::Oidc005)
             .with_message("The device authorization response has no valid lifetime"));
     }
@@ -126,11 +134,19 @@ pub(crate) async fn poll_device_token(
     endpoints: &ProviderEndpoints,
     authorization: &DeviceAuthorization,
 ) -> Result<TokenSet> {
-    let deadline = Instant::now() + Duration::from_secs(authorization.expires_in);
     let mut interval = authorization.interval.max(1);
     loop {
-        tokio::time::sleep(Duration::from_secs(interval)).await;
-        if Instant::now() > deadline {
+        let remaining = authorization.expires_at - now_unix_f64() as i64;
+        if remaining <= 0 {
+            return Err(
+                AuthAiError::new(ErrorCode::Oidc005).with_message("Device authorization expired")
+            );
+        }
+        tokio::time::sleep(Duration::from_secs(
+            interval.min(u64::try_from(remaining).unwrap_or(u64::MAX)),
+        ))
+        .await;
+        if now_unix_f64() as i64 >= authorization.expires_at {
             return Err(
                 AuthAiError::new(ErrorCode::Oidc005).with_message("Device authorization expired")
             );
@@ -144,14 +160,20 @@ pub(crate) async fn poll_device_token(
         }
         let response = endpoints
             .post(&provider.metadata.token_endpoint, &form)
-            .await?;
+            .await
+            .map_err(|_| {
+                // The transport error carries the request, device_code included.
+                AuthAiError::new(ErrorCode::Oidc005).with_message("The device token request failed")
+            })?;
         if response.is_success() {
-            let token: TokenResponse = response.parse_json().map_err(|err| {
+            let token: TokenResponse = response.parse_json().map_err(|_| {
                 AuthAiError::new(ErrorCode::Oidc005)
                     .with_message("The token response has an unexpected shape")
-                    .with_source(err)
             })?;
-            return to_token_set(token);
+            return to_token_set(token).map_err(|_| {
+                AuthAiError::new(ErrorCode::Oidc005)
+                    .with_message("The token response has an unexpected shape")
+            });
         }
         let error = response
             .parse_json::<ErrorResponse>()

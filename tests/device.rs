@@ -165,10 +165,72 @@ async fn adds_five_seconds_after_slow_down() {
         .request_device_code(&["gpu:execute"], None)
         .await
         .expect("device code");
+    let started = tokio::time::Instant::now();
     auth.poll_device_token(&authorization)
         .await
         .expect("tokens after slow_down");
+    // 1 s interval, then the documented 5 s slow_down addition.
+    assert!(started.elapsed() >= std::time::Duration::from_secs(6));
     assert_eq!(polls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn rejects_empty_required_fields_and_unbounded_lifetimes() {
+    for body in [
+        json!({
+            "device_code": "",
+            "user_code": "ABCD-EFGH",
+            "verification_uri": "https://idp.test/device",
+            "expires_in": 600,
+            "interval": 1
+        }),
+        json!({
+            "device_code": "device-secret-123",
+            "user_code": "ABCD-EFGH",
+            "verification_uri": "https://idp.test/device",
+            "expires_in": 90_000,
+            "interval": 1
+        }),
+    ] {
+        let idp = MockIdp::new();
+        idp.on_device(move |_| respond(200, &body));
+        let auth = public_client(&idp);
+        let error = auth
+            .request_device_code(&["gpu:execute"], None)
+            .await
+            .expect_err("invalid device answer");
+        assert_eq!(code_of(&error), ErrorCode::Oidc005);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn stops_at_the_server_lifetime() {
+    let idp = MockIdp::new();
+    idp.on_device(|_| {
+        respond(
+            200,
+            &json!({
+                "device_code": "device-secret-123",
+                "user_code": "ABCD-EFGH",
+                "verification_uri": "https://idp.test/device",
+                "expires_in": 2,
+                "interval": 1
+            }),
+        )
+    });
+    idp.on_token(|_| respond(400, &json!({ "error": "authorization_pending" })));
+    let auth = public_client(&idp);
+    let authorization = auth
+        .request_device_code(&["gpu:execute"], None)
+        .await
+        .expect("device code");
+    let started = tokio::time::Instant::now();
+    let error = auth
+        .poll_device_token(&authorization)
+        .await
+        .expect_err("expired");
+    assert_eq!(code_of(&error), ErrorCode::Oidc005);
+    assert!(started.elapsed() >= std::time::Duration::from_secs(2));
 }
 
 #[tokio::test(start_paused = true)]
