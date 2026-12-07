@@ -27,6 +27,8 @@ pub enum ErrorCode {
     Oidc003,
     /// The identity provider does not support the operation.
     Oidc004,
+    /// Device authorization was denied, expired or failed.
+    Oidc005,
     /// Token verification failed.
     Tok001,
     /// No usable grant for the user.
@@ -67,12 +69,13 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// Every code of the registry.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Cfg001,
         Self::Oidc001,
         Self::Oidc002,
         Self::Oidc003,
         Self::Oidc004,
+        Self::Oidc005,
         Self::Tok001,
         Self::Tok002,
         Self::Tok003,
@@ -102,6 +105,7 @@ impl ErrorCode {
             Self::Oidc002 => "OIDC_002",
             Self::Oidc003 => "OIDC_003",
             Self::Oidc004 => "OIDC_004",
+            Self::Oidc005 => "OIDC_005",
             Self::Tok001 => "TOK_001",
             Self::Tok002 => "TOK_002",
             Self::Tok003 => "TOK_003",
@@ -132,6 +136,7 @@ impl ErrorCode {
             Self::Oidc002 => "Invalid authorization response",
             Self::Oidc003 => "Token request failed",
             Self::Oidc004 => "The identity provider does not support this operation",
+            Self::Oidc005 => "Device authorization was denied, expired or failed",
             Self::Tok001 => "Token verification failed",
             Self::Tok002 => "No usable grant for this user: sign in again",
             Self::Tok003 => "Missing or malformed bearer credentials",

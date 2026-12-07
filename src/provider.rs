@@ -39,6 +39,9 @@ pub struct ProviderMetadata {
     /// The RP-initiated logout endpoint.
     #[serde(default)]
     pub end_session_endpoint: Option<String>,
+    /// The RFC 8628 device authorization endpoint.
+    #[serde(default)]
+    pub device_authorization_endpoint: Option<String>,
     /// The signing algorithms of ID tokens.
     #[serde(default)]
     pub id_token_signing_alg_values_supported: Vec<String>,

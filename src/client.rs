@@ -8,6 +8,7 @@ use url::Url;
 
 use crate::claims::{IdTokenClaims, UserInfoClaims};
 use crate::config::AuthClientConfig;
+use crate::device::{self, DeviceAuthorization};
 use crate::error::{AuthAiError, ErrorCode, Result};
 use crate::id_token::check_id_token_binding;
 use crate::introspection::IntrospectionResult;
@@ -155,6 +156,32 @@ impl AuthClient {
         );
         let url = with_query(&provider.metadata.authorization_endpoint, parameters)?;
         Ok(LoginRequest { url, handshake })
+    }
+
+    /// Starts an RFC 8628 device authorization for a public client.
+    ///
+    /// # Errors
+    /// `OIDC_004` when the provider advertises no `device_authorization_endpoint`,
+    /// `OIDC_005` when the request is refused or malformed.
+    pub async fn request_device_code(
+        &self,
+        scopes: &[&str],
+        resource: Option<&str>,
+    ) -> Result<DeviceAuthorization> {
+        let provider = self.inner.provider.get().await?;
+        device::request_device_code(&provider, &self.inner.endpoints, scopes, resource).await
+    }
+
+    /// Polls the device flow until approval, denial or expiry.
+    ///
+    /// The wait follows the server interval, adds five seconds on `slow_down`
+    /// and is bounded by `expires_in`. Dropping the future cancels it.
+    ///
+    /// # Errors
+    /// `OIDC_005` when the authorization is denied, expires or fails.
+    pub async fn poll_device_token(&self, authorization: &DeviceAuthorization) -> Result<TokenSet> {
+        let provider = self.inner.provider.get().await?;
+        device::poll_device_token(&provider, &self.inner.endpoints, authorization).await
     }
 
     /// Completes the sign-in from the callback URL.

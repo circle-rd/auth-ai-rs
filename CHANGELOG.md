@@ -10,10 +10,17 @@ Sections, when present, appear in this order: `Added`, `Changed`, `Removed`,
 ([CONTRIBUTING.md](CONTRIBUTING.md#2-versioning-and-breaking-changes)) there is no
 `Deprecated` section: incompatible changes go straight to `Removed` and bump the version.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-07
 
 ### Added
 
+- `AuthClient::request_device_code(scopes, resource)` and
+  `AuthClient::poll_device_token(authorization)` implement the OAuth 2.0 Device
+  Authorization Grant (RFC 8628) for public clients. The device code is a private
+  `SecretString` never printed by `Debug` or reported in an error; polling follows the
+  server interval, adds five seconds on `slow_down`, and stops on denial, expiry or
+  `expires_in`. Dropping the future cancels it. New error `OIDC_005`.
+- `serde_json` updated to 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
 - `ResourceSharingClient::delete_organization(id)` deletes a team and every grant naming it.
   A platform administrator, a superadmin or the team owner may call it; companies remain an
   auth-service admin decision.

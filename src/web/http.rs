@@ -16,6 +16,7 @@ pub const fn status_for(code: ErrorCode) -> u16 {
         ErrorCode::Ses004 | ErrorCode::Ses005 | ErrorCode::Tok004 | ErrorCode::Gw003 => 403,
         ErrorCode::Oidc001
         | ErrorCode::Oidc003
+        | ErrorCode::Oidc005
         | ErrorCode::Api001
         | ErrorCode::Api002
         | ErrorCode::Gw005 => 502,

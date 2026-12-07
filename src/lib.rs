@@ -18,6 +18,7 @@ mod ai;
 mod claims;
 mod client;
 mod config;
+mod device;
 mod error;
 mod gateway;
 mod gateway_errors;
@@ -53,6 +54,7 @@ pub use config::{
     AuthClientConfig, AuthClientConfigBuilder, DEFAULT_SCOPES, RESOURCE_SELF_SCOPE,
     TokenEndpointAuthMethod, WALLET_SELF_SCOPE,
 };
+pub use device::DeviceAuthorization;
 pub use error::{AuthAiError, DetailValue, ErrorCode, ErrorDetails, PublicError, Result};
 pub use gateway::{GatewayAgent, GatewayClient, GatewayMcpServer, GatewayModel};
 pub use gateway_errors::{is_insufficient_credit, is_insufficient_credit_status, to_gateway_error};
