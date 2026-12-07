@@ -174,6 +174,68 @@ async fn adds_five_seconds_after_slow_down() {
     assert_eq!(polls.load(Ordering::SeqCst), 2);
 }
 
+#[tokio::test]
+async fn clamps_an_oversized_expires_in_and_interval() {
+    let idp = MockIdp::new();
+    idp.on_device(move |_| {
+        respond(
+            200,
+            &json!({
+                "device_code": "device-secret-123",
+                "user_code": "ABCD-EFGH",
+                "verification_uri": "https://idp.test/device",
+                "expires_in": 999_999_999u64,
+                "interval": 999_999u64
+            }),
+        )
+    });
+    let auth = public_client(&idp);
+    let authorization = auth
+        .request_device_code(&["gpu:execute"], None)
+        .await
+        .expect("device code");
+    assert_eq!(authorization.expires_in, 86_400);
+    assert_eq!(authorization.interval, 3_600);
+}
+
+#[tokio::test(start_paused = true)]
+async fn caps_the_slow_down_growth_at_the_maximum() {
+    let idp = MockIdp::new();
+    idp.on_device(move |_| {
+        respond(
+            200,
+            &json!({
+                "device_code": "device-secret-123",
+                "user_code": "ABCD-EFGH",
+                "verification_uri": "https://idp.test/device",
+                "expires_in": 86_400u64,
+                "interval": 3_600u64
+            }),
+        )
+    });
+    let polls = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&polls);
+    idp.on_token(move |_| {
+        let count = seen.fetch_add(1, Ordering::SeqCst);
+        if count < 2 {
+            respond(400, &json!({ "error": "slow_down" }))
+        } else {
+            respond(200, &tokens())
+        }
+    });
+    let auth = public_client(&idp);
+    let authorization = auth
+        .request_device_code(&["gpu:execute"], None)
+        .await
+        .expect("device code");
+    let started = tokio::time::Instant::now();
+    auth.poll_device_token(&authorization)
+        .await
+        .expect("tokens after slow_down");
+    // Three polls, each waiting exactly the capped 3600 s.
+    assert_eq!(started.elapsed(), std::time::Duration::from_secs(3 * 3600));
+}
+
 #[tokio::test(start_paused = true)]
 async fn rejects_empty_required_fields_and_invalid_lifetimes() {
     for body in [

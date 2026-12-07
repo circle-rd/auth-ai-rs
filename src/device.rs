@@ -16,6 +16,8 @@ use crate::util::now_unix_f64;
 pub(crate) const DEVICE_GRANT_TYPE: &str = "urn:ietf:params:oauth:grant-type:device_code";
 const DEFAULT_INTERVAL_SECONDS: u64 = 5;
 const SLOW_DOWN_ADDITION_SECONDS: u64 = 5;
+const MAX_INTERVAL_SECONDS: u64 = 3_600;
+const MAX_EXPIRES_IN_SECONDS: u64 = 86_400;
 
 #[derive(Deserialize)]
 struct DeviceAuthorizationResponse {
@@ -113,16 +115,22 @@ pub(crate) async fn request_device_code(
         return Err(AuthAiError::new(ErrorCode::Oidc005)
             .with_message("The device authorization response has no valid lifetime"));
     }
-    let expires_in = u64::try_from(parsed.expires_in).map_err(|_| {
-        AuthAiError::new(ErrorCode::Oidc005).with_message("Invalid device authorization lifetime")
-    })?;
+    let expires_in = u64::try_from(parsed.expires_in)
+        .map_err(|_| {
+            AuthAiError::new(ErrorCode::Oidc005)
+                .with_message("Invalid device authorization lifetime")
+        })?
+        .min(MAX_EXPIRES_IN_SECONDS);
     Ok(DeviceAuthorization {
         user_code: parsed.user_code,
         verification_uri: parsed.verification_uri,
         verification_uri_complete: parsed.verification_uri_complete,
         expires_in,
         expires_at: (now_unix_f64() + expires_in as f64) as i64,
-        interval: parsed.interval.unwrap_or(DEFAULT_INTERVAL_SECONDS),
+        interval: parsed
+            .interval
+            .unwrap_or(DEFAULT_INTERVAL_SECONDS)
+            .clamp(1, MAX_INTERVAL_SECONDS),
         device_code: SecretString::new(parsed.device_code),
         resource: resource.map(ToOwned::to_owned),
     })
@@ -134,7 +142,7 @@ pub(crate) async fn poll_device_token(
     endpoints: &ProviderEndpoints,
     authorization: &DeviceAuthorization,
 ) -> Result<TokenSet> {
-    let mut interval = authorization.interval.max(1);
+    let mut interval = authorization.interval;
     loop {
         let remaining = authorization
             .expires_at
@@ -184,7 +192,9 @@ pub(crate) async fn poll_device_token(
         match error.as_deref() {
             Some("authorization_pending") => {}
             Some("slow_down") => {
-                interval = interval.saturating_add(SLOW_DOWN_ADDITION_SECONDS);
+                interval = interval
+                    .saturating_add(SLOW_DOWN_ADDITION_SECONDS)
+                    .min(MAX_INTERVAL_SECONDS);
             }
             Some("access_denied" | "expired_token") => {
                 return Err(device_refusal_with(&response, error.as_deref()));

@@ -14,6 +14,14 @@ Sections, when present, appear in this order: `Added`, `Changed`, `Removed`,
 
 <!-- New entries go here until the release commit moves them under a version. -->
 
+## [0.5.1] - 2026-12-07
+
+### Fixed
+
+- The device flow caps the provider-declared polling interval at 3600 s and the provider-declared
+  `expires_in` at 86400 s, and applies the same cap to the `slow_down` backoff (previously
+  unbounded), matching the TypeScript and Python SDKs.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added
