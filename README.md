@@ -258,8 +258,9 @@ async fn enroll(auth: &AuthClient, grants: &GrantManager) -> Result<(), AuthAiEr
 ```
 
 The device code is private and never printed or reported in an error. Polling
-follows the server interval, adds five seconds on `slow_down`, stops on denial or
-expiry, and is cancelled by dropping the future.
+follows the server interval, adds five seconds on `slow_down` (capped at 3600 s),
+stops on denial or expiry, and is cancelled by dropping the future. The provider's
+`expires_in` is clamped to 86400 s and its `interval` to 1–3600 s.
 
 ## Modules
 
