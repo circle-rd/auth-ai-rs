@@ -49,11 +49,11 @@ pub struct DeviceAuthorization {
     pub verification_uri: String,
     /// The same page with the code prefilled, when the provider offers it.
     pub verification_uri_complete: Option<String>,
-    /// How long the code is valid, in seconds.
+    /// How long the code is valid, in seconds (clamped to at most 86400).
     pub expires_in: u64,
     /// Unix seconds at which the server stops accepting the code.
     pub expires_at: i64,
-    /// Polling interval the server asked for, in seconds.
+    /// Polling interval the server asked for, in seconds (clamped to 1..=3600).
     pub interval: u64,
     device_code: SecretString,
     resource: Option<String>,
@@ -142,7 +142,8 @@ pub(crate) async fn poll_device_token(
     endpoints: &ProviderEndpoints,
     authorization: &DeviceAuthorization,
 ) -> Result<TokenSet> {
-    let mut interval = authorization.interval;
+    // The field is public; clamp again in case a caller constructed one by hand.
+    let mut interval = authorization.interval.clamp(1, MAX_INTERVAL_SECONDS);
     loop {
         let remaining = authorization
             .expires_at
