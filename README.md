@@ -230,6 +230,37 @@ async fn report(auth: &AuthClient, user_id: &str) -> Result<(), auth_ai::AuthAiE
 }
 ```
 
+## Device authorization (RFC 8628)
+
+A public client (a CLI or a local SDK) can sign in without a browser redirect:
+
+```rust,no_run
+use auth_ai::{AuthClient, AuthAiError, GrantManager};
+
+async fn enroll(auth: &AuthClient, grants: &GrantManager) -> Result<(), AuthAiError> {
+    let authorization = auth
+        .request_device_code(&["gpu:execute"], Some("https://relay.example.com"))
+        .await?;
+    println!(
+        "{} — code {}",
+        authorization.verification_uri_complete
+            .as_deref()
+            .unwrap_or(&authorization.verification_uri),
+        authorization.user_code
+    );
+
+    let tokens = auth.poll_device_token(&authorization).await?;
+    if let Some(refresh) = &tokens.refresh_token {
+        grants.save("this-device", refresh).await?;
+    }
+    Ok(())
+}
+```
+
+The device code is private and never printed or reported in an error. Polling
+follows the server interval, adds five seconds on `slow_down`, stops on denial or
+expiry, and is cancelled by dropping the future.
+
 ## Modules
 
 | Import           | What it gives you                                                                        |

@@ -24,7 +24,7 @@ const TOKEN_EXPIRY_FALLBACK_SECONDS: f64 = 300.0;
 
 /// RFC 6749 §5.1 answer of the token endpoint.
 #[derive(Deserialize)]
-struct TokenResponse {
+pub(crate) struct TokenResponse {
     access_token: String,
     token_type: String,
     #[serde(default)]
@@ -41,7 +41,7 @@ fn non_empty(value: Option<String>) -> Option<String> {
     value.filter(|text| !text.is_empty())
 }
 
-fn to_token_set(response: TokenResponse) -> Result<TokenSet> {
+pub(crate) fn to_token_set(response: TokenResponse) -> Result<TokenSet> {
     if !response.token_type.eq_ignore_ascii_case("bearer") {
         return Err(AuthAiError::new(ErrorCode::Oidc003)
             .with_message("The token response is not a bearer token"));

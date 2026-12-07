@@ -251,6 +251,7 @@ pub struct MockIdp {
     requests: Mutex<Vec<HttpRequest>>,
     gateway_requests: Mutex<Vec<HttpRequest>>,
     token_handler: Mutex<Handler>,
+    device_handler: Mutex<Handler>,
     userinfo_handler: Mutex<Handler>,
     api_handler: Mutex<Handler>,
     gateway_handler: Mutex<Handler>,
@@ -283,6 +284,7 @@ impl MockIdp {
             "introspection_endpoint": format!("{ISSUER}/introspect"),
             "revocation_endpoint": format!("{ISSUER}/revoke"),
             "end_session_endpoint": format!("{ISSUER}/end-session"),
+            "device_authorization_endpoint": format!("{ISSUER}/device"),
             "id_token_signing_alg_values_supported": [algorithm.name()],
             "authorization_response_iss_parameter_supported": true,
         });
@@ -293,6 +295,19 @@ impl MockIdp {
             gateway_requests: Mutex::new(Vec::new()),
             token_handler: Mutex::new(Box::new(|_| {
                 respond(500, &json!({ "error": "server_error" }))
+            })),
+            device_handler: Mutex::new(Box::new(|_| {
+                respond(
+                    200,
+                    &json!({
+                        "device_code": "device-secret-123",
+                        "user_code": "ABCD-EFGH",
+                        "verification_uri": format!("{ISSUER}/device"),
+                        "verification_uri_complete": format!("{ISSUER}/device?user_code=ABCD-EFGH"),
+                        "expires_in": 600,
+                        "interval": 1
+                    }),
+                )
             })),
             userinfo_handler: Mutex::new(Box::new(|_| respond(200, &json!({ "sub": "user-1" })))),
             api_handler: Mutex::new(Box::new(|_| {
@@ -315,6 +330,13 @@ impl MockIdp {
 
     pub fn on_token(&self, handler: impl Fn(&HttpRequest) -> HttpResponse + Send + Sync + 'static) {
         *locked(&self.token_handler) = Box::new(handler);
+    }
+
+    pub fn on_device(
+        &self,
+        handler: impl Fn(&HttpRequest) -> HttpResponse + Send + Sync + 'static,
+    ) {
+        *locked(&self.device_handler) = Box::new(handler);
     }
 
     pub fn on_userinfo(
@@ -472,6 +494,7 @@ impl Transport for MockIdp {
                 }
                 (locked(&self.token_handler))(&request)
             }
+            "/device" => (locked(&self.device_handler))(&request),
             "/userinfo" => (locked(&self.userinfo_handler))(&request),
             "/revoke" => HttpResponse {
                 status: *locked(&self.revocation_status),
