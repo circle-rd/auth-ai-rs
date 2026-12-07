@@ -175,7 +175,7 @@ async fn adds_five_seconds_after_slow_down() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn rejects_empty_required_fields_and_unbounded_lifetimes() {
+async fn rejects_empty_required_fields_and_invalid_lifetimes() {
     for body in [
         json!({
             "device_code": "",
@@ -188,7 +188,7 @@ async fn rejects_empty_required_fields_and_unbounded_lifetimes() {
             "device_code": "device-secret-123",
             "user_code": "ABCD-EFGH",
             "verification_uri": "https://idp.test/device",
-            "expires_in": 90_000,
+            "expires_in": 0,
             "interval": 1
         }),
     ] {

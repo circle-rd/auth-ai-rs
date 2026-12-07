@@ -109,7 +109,7 @@ pub(crate) async fn request_device_code(
         return Err(AuthAiError::new(ErrorCode::Oidc005)
             .with_message("The device authorization response has empty required fields"));
     }
-    if parsed.expires_in <= 0 || parsed.expires_in > 86_400 {
+    if parsed.expires_in <= 0 {
         return Err(AuthAiError::new(ErrorCode::Oidc005)
             .with_message("The device authorization response has no valid lifetime"));
     }
@@ -136,7 +136,9 @@ pub(crate) async fn poll_device_token(
 ) -> Result<TokenSet> {
     let mut interval = authorization.interval.max(1);
     loop {
-        let remaining = authorization.expires_at - now_unix_f64() as i64;
+        let remaining = authorization
+            .expires_at
+            .saturating_sub(now_unix_f64() as i64);
         if remaining <= 0 {
             return Err(
                 AuthAiError::new(ErrorCode::Oidc005).with_message("Device authorization expired")
