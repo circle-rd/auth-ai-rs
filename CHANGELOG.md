@@ -12,8 +12,19 @@ Sections, when present, appear in this order: `Added`, `Changed`, `Removed`,
 
 ## [Unreleased]
 
+<!-- New entries go here until the release commit moves them under a version. -->
+
+## [0.5.0] - 2026-12-07
+
 ### Added
 
+- `AuthClient::request_device_code(scopes, resource)` and
+  `AuthClient::poll_device_token(authorization)` implement the OAuth 2.0 Device
+  Authorization Grant (RFC 8628) for public clients. The device code is a private
+  `SecretString` never printed by `Debug` or reported in an error; polling follows the
+  server interval, adds five seconds on `slow_down`, and stops on denial, expiry or
+  `expires_in`. Dropping the future cancels it. New error `OIDC_005`.
+- `serde_json` updated to 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
 - `ResourceSharingClient::delete_organization(id)` deletes a team and every grant naming it.
   A platform administrator, a superadmin or the team owner may call it; companies remain an
   auth-service admin decision.
@@ -175,7 +186,8 @@ resource sharing need an auth-service with `RESOURCE_SHARING_ENABLED`.
   in-crate layer over `aws-lc-rs` (see AGENTS.md §10).
 - Credentials are `SecretString`s (redacted `Debug`, zeroed on drop); the crate forbids `unsafe`.
 
-[Unreleased]: https://github.com/circle-rd/auth-ai-rs/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/circle-rd/auth-ai-rs/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/circle-rd/auth-ai-rs/compare/v0.1.0...v0.2.0
